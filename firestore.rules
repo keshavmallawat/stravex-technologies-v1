@@ -22,21 +22,22 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
     
-    // Admin users collection - only admins can read/write
+    // Admin users collection. Each admin is a document whose ID is their email.
+    // Admins manage the list; anyone signed in may read only their own entry,
+    // which is how the app decides whether to show the admin area.
     match /admin_users/{userId} {
+      allow get: if request.auth != null
+                 && request.auth.token.email_verified == true
+                 && request.auth.token.email == userId;
       allow read, write: if isAdmin();
     }
-    
-    // Helper function to check if user is admin
+
+    // Admin = a verified Google account with a document in /admin_users.
+    // The list lives in the database, not in this file or the source code.
     function isAdmin() {
-      return request.auth != null && 
-             request.auth.token.email in [
-               'mallawatkeshav@gmail.com',
-               'krishnamallawat29@gmail.com',
-               'tishita203@gmail.com'
-             ];
+      return request.auth != null
+          && request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/admin_users/$(request.auth.token.email));
     }
   }
 }
-
-

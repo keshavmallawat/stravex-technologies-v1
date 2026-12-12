@@ -7,7 +7,8 @@ import {
   setPersistence,
   browserLocalPersistence
 } from 'firebase/auth';
-import { auth, googleProvider, AUTHORIZED_ADMIN_EMAILS } from '@/lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db, googleProvider } from '@/lib/firebase';
 
 interface AuthContextType {
   user: User | null;
@@ -29,13 +30,23 @@ export const useAuth = () => {
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  const isAdmin = user ? AUTHORIZED_ADMIN_EMAILS.includes(user.email || '') : false;
-
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+    const unsubscribe = onAuthStateChanged(auth, async (next) => {
+      setUser(next);
+      // Admins are documents in /admin_users keyed by email. The rules let a
+      // signed-in user read only their own entry, so this reveals nothing else.
+      let admin = false;
+      if (next?.email && next.emailVerified) {
+        try {
+          admin = (await getDoc(doc(db, 'admin_users', next.email.toLowerCase()))).exists();
+        } catch {
+          admin = false;
+        }
+      }
+      setIsAdmin(admin);
       setLoading(false);
     });
 
