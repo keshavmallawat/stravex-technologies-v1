@@ -1,11 +1,9 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow read access to all documents for public pages
-    match /{document=**} {
-      allow read: if true;
-    }
-    
+    // No blanket read rule: a wildcard allow-read would override every
+    // collection rule below. Public reads are granted per collection.
+
     // Contact submissions - allow create for public, read/write for admins only
     match /contact_submissions/{contactId} {
       allow create: if true; // Public can submit contact forms
